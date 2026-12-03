@@ -11,7 +11,9 @@ export async function login(req: Request, res: Response) {
   try {
     admin = await prisma.admin.findUnique({ where: { email } });
   } catch {
-    return res.status(503).json({ message: 'Database unavailable. Check DATABASE_URL and PostgreSQL credentials, then run the seed command.' });
+    return res.status(503).json({message: 'Database unavailable. Check your MongoDB Atlas connection and DATABASE_URL.'
+  });
+
   }
   if (!admin || !(await bcrypt.compare(password, admin.passwordHash))) {
     return res.status(401).json({ message: 'Invalid email or password.' });

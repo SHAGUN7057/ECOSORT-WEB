@@ -26,7 +26,21 @@ export function binStatus(levels: number[], online = true) {
   return 'NORMAL';
 }
 
-type Reading = { dry: number; wet: number; metal: number; ewaste: number; timestamp?: string };
+type Reading = {
+  binId: string;
+  waste: {
+    classId: string | number;
+    className: string;
+    confidence: number;
+  };
+  fillLevels: {
+    dry: number;
+    wet: number;
+    metal: number;
+    ewaste: number;
+  };
+  timestamp?: string;
+};
 
 export async function processSensorReading(binId: string, reading: Reading) {
   const bin = await prisma.bin.findUnique({
@@ -37,15 +51,23 @@ export async function processSensorReading(binId: string, reading: Reading) {
 
   const recordedAt = reading.timestamp ? new Date(reading.timestamp) : new Date();
   const levels: [WasteType, number][] = [
-    [WasteType.DRY, reading.dry],
-    [WasteType.WET, reading.wet],
-    [WasteType.METAL, reading.metal],
-    [WasteType.EWASTE, reading.ewaste],
-  ];
+  [WasteType.DRY, reading.fillLevels.dry],
+  [WasteType.WET, reading.fillLevels.wet],
+  [WasteType.METAL, reading.fillLevels.metal],
+  [WasteType.EWASTE, reading.fillLevels.ewaste],
+];
 
   await prisma.$transaction([
-    prisma.sensorReading.create({ data: { binId: bin.id, dry: reading.dry, wet: reading.wet, metal: reading.metal, ewaste: reading.ewaste, recordedAt } }),
-    prisma.bin.update({ where: { id: bin.id }, data: { lastUpdated: recordedAt, isOnline: true } }),
+    prisma.sensorReading.create({
+  data: {
+    binId: bin.id,
+    dry: reading.fillLevels.dry,
+    wet: reading.fillLevels.wet,
+    metal: reading.fillLevels.metal,
+    ewaste: reading.fillLevels.ewaste,
+    recordedAt,
+  },
+}),
     ...levels.map(([wasteType, fillPercent]) => prisma.binCompartment.upsert({
       where: { binId_wasteType: { binId: bin.id, wasteType } },
       create: { binId: bin.id, wasteType, fillPercent },

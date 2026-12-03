@@ -34,7 +34,11 @@ export async function addReading(req: Request, res: Response) {
   const parsed = sensorReadingSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ message: 'Invalid sensor reading.', errors: parsed.error.flatten() });
   try {
-    const result = await processSensorReading(String(req.params.binId), parsed.data);
+    if (String(req.params.binId) !== parsed.data.binId) {
+  return res.status(400).json({ message: 'Bin ID mismatch.' });
+}
+
+const result = await processSensorReading(parsed.data.binId, parsed.data);
     req.app.get('io')?.emit('bin:reading', result);
     req.app.get('io')?.emit('dashboard:update', { reason: 'sensor-reading' });
     res.status(201).json(result);

@@ -25,10 +25,35 @@ export async function createAssignment(req: Request, res: Response) {
       const assignment = await tx.dailyFleetAssignment.create({
         data: { date: startOfToday(), driverId, vanId, ward, startTime: new Date(), status: 'ACTIVE' }, include: { driver: true, van: true },
       });
-      await Promise.all([
-        tx.driver.update({ where: { id: driverId }, data: { status: 'ON_ROUTE', ward } }),
-        tx.van.update({ where: { id: vanId }, data: { status: 'ASSIGNED', currentRoute: ward, lastActive: new Date() } }),
-      ]);
+
+await Promise.all([
+  tx.driver.update({
+    where: { id: driverId },
+    data: { status: 'ON_ROUTE', ward },
+  }),
+  tx.van.update({
+    where: { id: vanId },
+    data: {
+      status: 'ASSIGNED',
+      currentRoute: ward,
+      lastActive: new Date(),
+    },
+  }),
+]);
+
+// Assign existing unassigned pickup requests in this ward
+await tx.pickupRequest.updateMany({
+  where: {
+    ward,
+    status: 'UNASSIGNED',
+  },
+  data: {
+    driverId,
+    vanId,
+    status: 'ASSIGNED',
+  },
+});
+
       return assignment;
     });
     res.status(201).json({ message: `Driver successfully assigned to ${assignment.van.vanId}.`, assignment });
