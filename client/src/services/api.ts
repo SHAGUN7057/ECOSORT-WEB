@@ -26,3 +26,6 @@ export async function loginAdmin(email: string, password: string) {
 
   return response.data.admin
 }
+export async function getAnalytics() {
+  return (await api.get('/analytics')).data
+}
